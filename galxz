@@ -1,0 +1,378 @@
+local Library = {}
+
+local ScreenGui = Instance.new("ScreenGui")
+local MainFrame = Instance.new("Frame")
+local TabContainer = Instance.new("Frame")
+
+-- Configurations
+local config = {
+    theme = {
+        primary = Color3.fromRGB(255, 255, 255),
+        secondary = Color3.fromRGB(160, 200, 200),
+        accent = Color3.fromRGB(160, 200, 200)
+    },
+    font = "SourceSansBold",
+    fontSize = 14
+}
+
+-- Utility Functions
+local function createElement(type, properties)
+    local element = Instance.new(type)
+    for key, value in pairs(properties) do
+        element[key] = value
+    end
+    return element
+end
+
+local function createButton(parent, text, callback)
+    local button = createElement("TextButton", {
+        Size = UDim2.new(1, 0, 0, 30),
+        BackgroundColor3 = config.theme.secondary,
+        TextColor3 = config.theme.primary,
+        Font = config.font,
+        FontSize = config.fontSize,
+        Text = text,
+        Parent = parent
+    })
+    button.MouseButton1Click:Connect(callback)
+    return button
+end
+
+local function createToggle(parent, name, def, callback)
+    local toggle = createElement("Frame", {
+        Size = UDim2.new(1, 0, 0, 30),
+        BackgroundColor3 = config.theme.secondary,
+        Parent = parent
+    })
+    local text = createElement("TextLabel", {
+        Size = UDim2.new(0.5, 0, 1, 0),
+        BackgroundTransparency = 1,
+        TextColor3 = config.theme.primary,
+        Font = config.font,
+        FontSize = config.fontSize,
+        Text = name,
+        Parent = toggle
+    })
+    local switch = createElement("TextButton", {
+        Size = UDim2.new(0.5, 0, 1, 0),
+        BackgroundColor3 = def and config.theme.accent or config.theme.secondary,
+        Text = def and "On" or "Off",
+        Font = config.font,
+        FontSize = config.fontSize,
+        Parent = toggle
+    })
+    switch.MouseButton1Click:Connect(function()
+        local state = not def
+        switch.BackgroundColor3 = state and config.theme.accent or config.theme.secondary
+        switch.Text = state and "On" or "Off"
+        callback(state)
+        def = state
+    end)
+    return toggle
+end
+
+local function createSlider(parent, name, min, max, def, callback)
+    local slider = createElement("Frame", {
+        Size = UDim2.new(1, 0, 0, 50),
+        BackgroundColor3 = config.theme.secondary,
+        Parent = parent
+    })
+    local text = createElement("TextLabel", {
+        Size = UDim2.new(1, 0, 0.5, 0),
+        BackgroundTransparency = 1,
+        TextColor3 = config.theme.primary,
+        Font = config.font,
+        FontSize = config.fontSize,
+        Text = name,
+        Parent = slider
+    })
+    local value = createElement("TextLabel", {
+        Size = UDim2.new(1, 0, 0.5, 0),
+        BackgroundTransparency = 1,
+        TextColor3 = config.theme.primary,
+        Font = config.font,
+        FontSize = config.fontSize,
+        Text = tostring(def),
+        Parent = slider
+    })
+    local sliderBar = createElement("Frame", {
+        Size = UDim2.new(1, 0, 0.5, 0),
+        BackgroundColor3 = config.theme.secondary,
+        Parent = slider
+    })
+    local sliderHandle = createElement("Frame", {
+        Size = UDim2.new(0, 10, 1, 0),
+        BackgroundColor3 = config.theme.accent,
+        Position = UDim2.new((def - min) / (max - min), 0, 0, 0),
+        Parent = sliderBar
+    })
+    local dragging = false
+    sliderHandle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+        end
+    end)
+    sliderHandle.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = false
+        end
+    end)
+    game:GetService("UserInputService").InputChanged:Connect(function(input)
+        if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+            local pos = input.Position
+            local newPos = math.clamp((pos.X - sliderBar.AbsolutePosition.X) / sliderBar.AbsoluteSize.X, 0, 1)
+            sliderHandle.Position = UDim2.new(newPos, 0, 0, 0)
+            local value = min + (max - min) * newPos
+            value.Text = tostring(math.floor(value))
+            callback(value)
+        end
+    end)
+    return slider
+end
+
+local function createKeybind(parent, name, def, callback)
+    local keybind = createElement("Frame", {
+        Size = UDim2.new(1, 0, 0, 30),
+        BackgroundColor3 = config.theme.secondary,
+        Parent = parent
+    })
+    local text = createElement("TextLabel", {
+        Size = UDim2.new(0.5, 0, 1, 0),
+        BackgroundTransparency = 1,
+        TextColor3 = config.theme.primary,
+        Font = config.font,
+        FontSize = config.fontSize,
+        Text = name,
+        Parent = keybind
+    })
+    local keyText = createElement("TextLabel", {
+        Size = UDim2.new(0.5, 0, 1, 0),
+        BackgroundTransparency = 1,
+        TextColor3 = config.theme.primary,
+        Font = config.font,
+        FontSize = config.fontSize,
+        Text = def or "None",
+        Parent = keybind
+    })
+    local key = def
+    game:GetService("UserInputService").InputBegan:Connect(function(input, processed)
+        if not processed and input.KeyCode == Enum.KeyCode.Unknown then
+            key = input.KeyCode.Name
+            keyText.Text = key
+            callback(key)
+        end
+    end)
+    return keybind
+end
+
+local function createTextBox(parent, name, def, callback)
+    local textbox = createElement("Frame", {
+        Size = UDim2.new(1, 0, 0, 30),
+        BackgroundColor3 = config.theme.secondary,
+        Parent = parent
+    })
+    local text = createElement("TextLabel", {
+        Size = UDim2.new(0.5, 0, 1, 0),
+        BackgroundTransparency = 1,
+        TextColor3 = config.theme.primary,
+        Font = config.font,
+        FontSize = config.fontSize,
+        Text = name,
+        Parent = textbox
+    })
+    local input = createElement("TextBox", {
+        Size = UDim2.new(0.5, 0, 1, 0),
+        BackgroundColor3 = config.theme.secondary,
+        TextColor3 = config.theme.primary,
+        Font = config.font,
+        FontSize = config.fontSize,
+        Text = def or "",
+        Parent = textbox
+    })
+    input.FocusLost:Connect(function()
+        callback(input.Text)
+    end)
+    return textbox
+end
+
+local function createDropdown(parent, name, options, def, callback)
+    local dropdown = createElement("Frame", {
+        Size = UDim2.new(1, 0, 0, 30),
+        BackgroundColor3 = config.theme.secondary,
+        Parent = parent
+    })
+    local text = createElement("TextLabel", {
+        Size = UDim2.new(0.5, 0, 1, 0),
+        BackgroundTransparency = 1,
+        TextColor3 = config.theme.primary,
+        Font = config.font,
+        FontSize = config.fontSize,
+        Text = name,
+        Parent = dropdown
+    })
+    local selected = createElement("TextLabel", {
+        Size = UDim2.new(0.5, 0, 1, 0),
+        BackgroundTransparency = 1,
+        TextColor3 = config.theme.primary,
+        Font = config.font,
+        FontSize = config.fontSize,
+        Text = def or options[1],
+        Parent = dropdown
+    })
+    local menu = createElement("Frame", {
+        Size = UDim2.new(1, 0, 0, 0),
+        BackgroundColor3 = config.theme.secondary,
+        Visible = false,
+        Parent = dropdown
+    })
+    for _, option in ipairs(options) do
+        local optionButton = createButton(menu, option, function()
+            selected.Text = option
+            menu.Size = UDim2.new(1, 0, 0, 0)
+            menu.Visible = false
+            callback(option)
+        end)
+    end
+    dropdown.MouseButton1Click:Connect(function()
+        menu.Size = UDim2.new(1, 0, 0, 30 * #options)
+        menu.Visible = not menu.Visible
+    end)
+    return dropdown
+end
+
+local function createTab(parent, name)
+    local tab = createElement("Frame", {
+        Size = UDim2.new(1, 0, 1, 0),
+        BackgroundColor3 = config.theme.secondary,
+        Parent = parent
+    })
+    local title = createElement("TextLabel", {
+        Size = UDim2.new(1, 0, 0, 30),
+        BackgroundColor3 = config.theme.accent,
+        TextColor3 = config.theme.primary,
+        Font = config.font,
+        FontSize = config.fontSize,
+        Text = name,
+        Parent = tab
+    })
+    local content = createElement("Frame", {
+        Size = UDim2.new(1, 0, 1, -30),
+        BackgroundColor3 = config.theme.secondary,
+        Position = UDim2.new(0, 0, 0, 30),
+        Parent = tab
+    })
+    return tab, content
+end
+
+local function createSection(parent, name)
+    local section = createElement("Frame", {
+        Size = UDim2.new(1, 0, 0, 30),
+        BackgroundColor3 = config.theme.secondary,
+        Parent = parent
+    })
+    local title = createElement("TextLabel", {
+        Size = UDim2.new(1, 0, 0, 30),
+        BackgroundColor3 = config.theme.accent,
+        TextColor3 = config.theme.primary,
+        Font = config.font,
+        FontSize = config.fontSize,
+        Text = name,
+        Parent = section
+    })
+    local content = createElement("Frame", {
+        Size = UDim2.new(1, 0, 1, -30),
+        BackgroundColor3 = config.theme.secondary,
+        Position = UDim2.new(0, 0, 0, 30),
+        Parent = section
+    })
+    return section, content
+end
+
+-- Main Library Functions
+function Library:CreateWindow(name, size)
+    local window = createElement("Frame", {
+        Size = size or UDim2.new(0, 400, 0, 300),
+        BackgroundColor3 = config.theme.secondary,
+        Parent = ScreenGui
+    })
+    local title = createElement("TextLabel", {
+        Size = UDim2.new(1, 0, 0, 30),
+        BackgroundColor3 = config.theme.accent,
+        TextColor3 = config.theme.primary,
+        Font = config.font,
+        FontSize = config.fontSize,
+        Text = name,
+        Parent = window
+    })
+    local tabs = createElement("Frame", {
+        Size = UDim2.new(1, 0, 1, -30),
+        BackgroundColor3 = config.theme.secondary,
+        Position = UDim2.new(0, 0, 0, 30),
+        Parent = window
+    })
+    return window, tabs
+end
+
+function Library:CreateTab(parent, name)
+    return createTab(parent, name)
+end
+
+function Library:CreateSection(parent, name)
+    return createSection(parent, name)
+end
+
+function Library:CreateButton(parent, text, callback)
+    return createButton(parent, text, callback)
+end
+
+function Library:CreateToggle(parent, name, def, callback)
+    return createToggle(parent, name, def, callback)
+end
+
+function Library:CreateSlider(parent, name, min, max, def, callback)
+    return createSlider(parent, name, min, max, def, callback)
+end
+
+function Library:CreateKeybind(parent, name, def, callback)
+    return createKeybind(parent, name, def, callback)
+end
+
+function Library:CreateTextBox(parent, name, def, callback)
+    return createTextBox(parent, name, def, callback)
+end
+
+function Library:CreateDropdown(parent, name, options, def, callback)
+    return createDropdown(parent, name, options, def, callback)
+end
+
+-- Example Usage
+local window, tabs = Library:CreateWindow("My UI Library", UDim2.new(0, 400, 0, 300))
+
+local tab1, tab1Content = Library:CreateTab(tabs, "Tab 1")
+local section1, section1Content = Library:CreateSection(tab1Content, "Section 1")
+
+Library:CreateButton(section1Content, "Click Me", function()
+    print("Button Clicked!")
+end)
+
+Library:CreateToggle(section1Content, "Toggle Me", false, function(state)
+    print("Toggle State:", state)
+end)
+
+Library:CreateSlider(section1Content, "Slider Me", 0, 100, 50, function(value)
+    print("Slider Value:", value)
+end)
+
+Library:CreateKeybind(section1Content, "Keybind Me", nil, function(key)
+    print("Keybind:", key)
+end)
+
+Library:CreateTextBox(section1Content, "Type Here", "", function(text)
+    print("TextBox Text:", text)
+end)
+
+Library:CreateDropdown(section1Content, "Choose One", {"Option 1", "Option 2", "Option 3"}, "Option 1", function(option)
+    print("Dropdown Selected:", option)
+end)
+
+ScreenGui.Parent = game:GetService("CoreGui")
